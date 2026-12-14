@@ -23,6 +23,11 @@ pub struct HealthCheckResponse {
 pub struct StartAuthSessionRequest {
     #[prost(string, tag = "1")]
     pub client_state: ::prost::alloc::string::String,
+    /// Optional absolute https/http URI the browser is redirected to after the
+    /// hosted login completes (same-tab flow). Must match the gateway's
+    /// AUTH_LOGIN_REDIRECT_ALLOWLIST; omitted keeps the interstitial HTML page.
+    #[prost(string, optional, tag = "2")]
+    pub post_login_redirect_uri: ::core::option::Option<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct StartAuthSessionResponse {
@@ -184,8 +189,20 @@ pub struct GetUserInfoRequest {
 pub struct UserInfo {
     #[prost(string, tag = "1")]
     pub user_id: ::prost::alloc::string::String,
+    /// Chat-visible cosmetic name, chosen by the user via SetUserDisplayName.
+    /// Empty until chosen; never derived from email, login name, or subject id.
     #[prost(string, tag = "2")]
     pub display_name: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetUserDisplayNameRequest {
+    #[prost(string, tag = "1")]
+    pub display_name: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetUserDisplayNameResponse {
+    #[prost(message, optional, tag = "1")]
+    pub user_info: ::core::option::Option<UserInfo>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct GetUserInfoResponse {
@@ -449,6 +466,33 @@ pub mod urc_auth_api_client {
             let mut req = request.into_request();
             req.extensions_mut()
                 .insert(GrpcMethod::new("epic_urc.UrcAuthApi", "VerifyUser"));
+            self.inner.unary(req, path, codec).await
+        }
+        /// Sets the caller's chat-visible display name. Cosmetic only: the value is
+        /// user-chosen, settable once, and must never derive from account data (email,
+        /// login name, subject id). Requires the caller's user token.
+        pub async fn set_user_display_name(
+            &mut self,
+            request: impl tonic::IntoRequest<super::SetUserDisplayNameRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SetUserDisplayNameResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/epic_urc.UrcAuthApi/SetUserDisplayName",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(GrpcMethod::new("epic_urc.UrcAuthApi", "SetUserDisplayName"));
             self.inner.unary(req, path, codec).await
         }
         /// For external authentication token login
